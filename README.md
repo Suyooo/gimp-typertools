@@ -10,3 +10,29 @@ python -m pygobject_stub_generator Gegl 0.4 -u ~/Nextcloud/Projekte/gimp-typerto
 python -m pygobject_stub_generator Gimp 3.0 -u ~/Nextcloud/Projekte/gimp-typertools/.venv/lib/python3.*/site-packages/gi-stubs/repository/Gimp.pyi
 python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typertools/.venv/lib/python3.*/site-packages/gi-stubs/repository/GimpUi.pyi
 ```
+
+# TODO
+
+- [ ] Feature parity with original TyperTools
+	- [ ] Text layer creation
+		- [x] Create text box at selection area
+		- [ ] Set text color to black
+		- [ ] Vertically center (parasite)
+	- [ ] Dialog
+		- [ ] Buttons to create text layer without closing
+		- [ ] Textarea to enter desired text
+		- [ ] Can select line to insert
+	- [ ] Text styling (font, size)
+		- [ ] Copy styles from existing layers
+		- [ ] Create new styles
+		- [ ] Select style for text layer creation
+	- [ ] Adjusting existing text layers
+		- [ ] Apply style if selection changed
+		- [ ] Allow replacing text with different line
+	- [ ] Automatic line categorization
+		- [ ] Skip empty lines
+		- [ ] Allow defining comment tag
+		- [ ] Allow defining style tags
+- [ ] New features
+	- [ ] Automatically use white text color if selection area is black
+	- [ ] Auto-clean - selected area on a selected layer is automatically filled with background color

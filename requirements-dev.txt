@@ -1,4 +1,4 @@
 PyGObject~=3.58.2
-PyGObject-stubs~=2.20.0
+PyGObject-stubs~=2.20.0 --config-settings=config=Gtk3,Gdk3,Soup2
 ruff~=0.17.8
 ty~=1.5.0
