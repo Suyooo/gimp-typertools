@@ -32,9 +32,14 @@ from gi.repository import Gegl, GLib
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
+COLOR_BLACK: Gegl.Color | None = None
+
 PARASITE_NAME = "typertools/info"
 PARASITE_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
-COLOR_BLACK: Gegl.Color | None = None
+
+PROCEDURE_OPEN_DIALOG = "typertools-open-dialog"
+PROCEDURE_CREATE_TEXT = "typertools-create-text"
+PROCEDURE_CHECK_PARASITE = "typertools-check-parasite"
 
 
 def bytes_to_signed_int_list(bytes: bytes):
@@ -45,7 +50,7 @@ def signed_int_list_to_bytes(ints: list[int]):
 	return bytes([b + 256 if b < 0 else b for b in ints])
 
 
-def test_dialog(
+def open_dialog(
 	procedure: Gimp.Procedure,
 	run_mode: Gimp._RunModeValueType,
 	image: Gimp.Image,
@@ -53,43 +58,42 @@ def test_dialog(
 	config: Gimp.ProcedureConfig,
 	*data: Any,
 ):
-	"""
-	Just a standard shell for a plugin.
-	"""
-	if run_mode == Gimp.RunMode.INTERACTIVE:
-		GimpUi.init("python-fu-test-dialog")
-		Gegl.init(None)
+	GimpUi.init("python-fu-test-dialog")
+	Gegl.init(None)
 
-		gtk_settings = Gtk.Settings.get_default()
-		use_header_bar = (
-			gtk_settings.get_property("gtk-dialogs-use-header")
-			if gtk_settings
-			else True
-		)
-		dialog = GimpUi.Dialog(use_header_bar=use_header_bar, title="TyperTools")
-		GimpUi.window_set_transient(dialog)
-		dialog.add_button("Close", Gtk.ResponseType.CLOSE)
+	gtk_settings = Gtk.Settings.get_default()
+	use_header_bar = (
+		gtk_settings.get_property("gtk-dialogs-use-header") if gtk_settings else True
+	)
+	dialog = GimpUi.Dialog(use_header_bar=use_header_bar, title="TyperTools")
+	GimpUi.window_set_transient(dialog)
+	dialog.add_button("Close", Gtk.ResponseType.CLOSE)
 
-		vbox = Gtk.Box(
-			orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10
-		)
-		dialog.get_content_area().add(vbox)
-		vbox.set_margin_start(margin=12)
-		vbox.set_margin_end(12)
-		vbox.set_margin_top(12)
-		vbox.set_visible(True)
+	vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10)
+	dialog.get_content_area().add(vbox)
+	vbox.set_margin_start(margin=12)
+	vbox.set_margin_end(12)
+	vbox.set_margin_top(12)
+	vbox.set_visible(True)
 
-		check_button = GimpUi.Button(label="Check parasite")
-		check_button.connect("clicked", handle_check_parasite)
-		check_button.set_visible(True)
-		vbox.add(check_button)
+	create_button = GimpUi.Button(label="Create text")
+	create_button.connect("clicked", lambda _: create_text(image))
+	create_button.set_visible(True)
+	vbox.add(create_button)
 
-		if not dialog.run():
-			dialog.destroy()
-			return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
-		else:
-			dialog.destroy()
+	check_button = GimpUi.Button(label="Check parasite")
+	check_button.connect("clicked", lambda _: check_parasite(image))
+	check_button.set_visible(True)
+	vbox.add(check_button)
 
+	dialog.run()
+	dialog.destroy()
+	return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
+
+
+def create_text(
+	image: Gimp.Image,
+):
 	[_, has_selection, sel_x1, sel_y1, sel_x2, sel_y2] = image.get_selection().bounds(
 		image
 	)
@@ -101,7 +105,7 @@ def test_dialog(
 			buttons=Gtk.ButtonsType.CLOSE,
 		)
 		errorDialog.run()
-		return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
+		return
 
 	Gimp.context_push()
 	selection_channel = image.get_selection().save(image)
@@ -150,10 +154,8 @@ def test_dialog(
 
 	Gimp.context_pop()
 
-	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
 
-
-def handle_check_parasite(button: GimpUi.Button):
+def check_parasite(image: Gimp.Image):
 	image = Gimp.get_images()[0]
 	layer = image.get_selected_layers()[0]
 	parasite = layer.get_parasite(PARASITE_NAME)
@@ -165,29 +167,33 @@ def handle_check_parasite(button: GimpUi.Button):
 
 
 class TestDialogPlugin(Gimp.PlugIn):
+	def __init__(self):
+		global COLOR_BLACK
+		COLOR_BLACK = Gimp.color_parse_name("black")
+
 	def do_set_i18n(self, procname):
 		return False
 
 	def do_query_procedures(self):
-		return ["python-fu-test-dialog"]
+		return [PROCEDURE_OPEN_DIALOG]
 
 	def do_create_procedure(self, name):
-		global COLOR_BLACK
-		COLOR_BLACK = Gimp.color_parse_name("black")
+		if name == PROCEDURE_OPEN_DIALOG:
+			procedure = Gimp.ImageProcedure.new(
+				self, name, Gimp.PDBProcType.PLUGIN, open_dialog, None
+			)
+			procedure.set_sensitivity_mask(
+				Gimp.ProcedureSensitivityMask.NO_DRAWABLES
+				| Gimp.ProcedureSensitivityMask.DRAWABLE
+				| Gimp.ProcedureSensitivityMask.DRAWABLES
+			)
+			procedure.set_menu_label("TyperTools...")
+			procedure.add_menu_path("<Image>/Tools")
+		else:
+			raise ValueError(f"Unhandled procedure {name}")
 
-		procedure = Gimp.ImageProcedure.new(
-			self, name, Gimp.PDBProcType.PLUGIN, test_dialog, None
-		)
-		procedure.set_sensitivity_mask(
-			Gimp.ProcedureSensitivityMask.NO_DRAWABLES
-			| Gimp.ProcedureSensitivityMask.DRAWABLE
-			| Gimp.ProcedureSensitivityMask.DRAWABLES
-		)
 		procedure.set_documentation("TyperTools", "TyperTools", name)
-		procedure.set_menu_label("TyperTools...")
-		procedure.add_menu_path("<Image>/Tools")
 		procedure.set_attribution("Suyooo", "Suyooo", "2026")
-
 		return procedure
 
 

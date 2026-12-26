@@ -20,7 +20,7 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 		- [x] Vertically center (parasite)
 		- [ ] Add text layer in selected group/above selected layer
 	- [ ] Dialog
-		- [ ] Buttons to create text layer without closing
+		- [x] Buttons to create text layer without closing
 		- [ ] Textarea to enter desired text
 		- [ ] Can select line to insert
 	- [ ] Text styling (font, size, outline)
@@ -37,3 +37,10 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 - [ ] New features
 	- [ ] Automatically use white text color if selection area is black
 	- [ ] Auto-clean - selected area on a selected layer is automatically filled with background color
+
+# Relevant GIMP issues
+
+- [!2217: Vertical text alignment](https://gitlab.gnome.org/GNOME/gimp/-/merge_requests/2217) - would allow removal of
+  the manual (somewhat inaccurate) text centering logic, planned for GIMP 3.4
+- [#10306: Allow plugins to add docks](https://gitlab.gnome.org/GNOME/gimp/-/work_items/10306) - would be nicer than
+  having the dialogs, no progress yet though
