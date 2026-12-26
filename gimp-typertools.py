@@ -56,7 +56,9 @@ def test_dialog(
 		else:
 			dialog.destroy()
 
-	[_, has_selection, x1, y1, x2, y2] = image.get_selection().bounds(image)
+	[_, has_selection, sel_x1, sel_y1, sel_x2, sel_y2] = image.get_selection().bounds(
+		image
+	)
 
 	if not has_selection:
 		errorDialog = Gtk.MessageDialog(
@@ -69,15 +71,31 @@ def test_dialog(
 
 	Gimp.context_push()
 
+	# Create new text layer with default style
 	font = Gimp.fonts_get_list()[0]
 	text_layer = Gimp.TextLayer.new(image, "Hello World", font, 32, Gimp.Unit.pixel())
 	image.insert_layer(text_layer, None, 0)
 
+	# Set position and base properties
 	if COLOR_BLACK:
 		text_layer.set_color(COLOR_BLACK)
 	text_layer.set_justification(Gimp.TextJustification.CENTER)
-	text_layer.set_offsets(x1, y1)
-	text_layer.resize(x2 - x1, y2 - y1)
+	text_layer.set_offsets(sel_x1, sel_y1)
+	text_layer.resize(sel_x2 - sel_x1, sel_y2 - sel_y1)
+
+	# Center vertically by selecting the text by alpha and using the bounds of that selection to estimate text height
+	image.select_item(Gimp.ChannelOps.REPLACE, text_layer)
+	[_, _, _, text_y1, _, text_y2] = image.get_selection().bounds(image)
+	text_height = text_y2 - text_y1
+	text_offset_y = text_y1 - sel_y1
+	Gimp.message(f"{sel_y2 - sel_y1} {text_height} {text_offset_y}")
+	text_layer.set_offsets(
+		sel_x1, ((sel_y2 - sel_y1) - text_height) // 2 - text_offset_y + sel_y1
+	)
+	# Resize text layer to cover selected area
+	text_layer.resize(sel_x2 - sel_x1, text_offset_y + text_height)
+
+	# TODO revert selection
 
 	Gimp.displays_flush()
 
