@@ -70,6 +70,7 @@ def test_dialog(
 		return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
 
 	Gimp.context_push()
+	selection_channel = image.get_selection().save(image)
 
 	# Create new text layer with default style
 	font = Gimp.fonts_get_list()[0]
@@ -92,10 +93,13 @@ def test_dialog(
 	text_layer.set_offsets(
 		sel_x1, ((sel_y2 - sel_y1) - text_height) // 2 - text_offset_y + sel_y1
 	)
+
 	# Resize text layer to cover selected area
 	text_layer.resize(sel_x2 - sel_x1, text_offset_y + text_height)
 
-	# TODO revert selection
+	# Restore selection
+	image.select_item(Gimp.ChannelOps.REPLACE, selection_channel)
+	image.remove_channel(selection_channel)
 
 	Gimp.displays_flush()
 
