@@ -28,17 +28,7 @@ from gi.repository import Gegl, GLib
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
-"""
-A Python plugin.
-Tests GimpProcedureDialog.
-
-Temporarily, just testing widgets for subclasses of GimpResource.
-Temporarily, just testing Brush subclass of Resource.
-FUTURE: For all the parameter types.
-Formerly PF_ constants, now all parameters for which GimpParamSpecs exist.
-
-Not localized, no i18n
-"""
+COLOR_BLACK: Gegl.Color | None = None
 
 
 def test_dialog(
@@ -83,6 +73,8 @@ def test_dialog(
 	text_layer = Gimp.TextLayer.new(image, "Hello World", font, 32, Gimp.Unit.pixel())
 	image.insert_layer(text_layer, None, 0)
 
+	if COLOR_BLACK:
+		text_layer.set_color(COLOR_BLACK)
 	text_layer.set_justification(Gimp.TextJustification.CENTER)
 	text_layer.set_offsets(x1, y1)
 	text_layer.resize(x2 - x1, y2 - y1)
@@ -102,6 +94,9 @@ class TestDialogPlugin(Gimp.PlugIn):
 		return ["python-fu-test-dialog"]
 
 	def do_create_procedure(self, name):
+		global COLOR_BLACK
+		COLOR_BLACK = Gimp.color_parse_name("black")
+
 		procedure = Gimp.ImageProcedure.new(
 			self, name, Gimp.PDBProcType.PLUGIN, test_dialog, None
 		)
