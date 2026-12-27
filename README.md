@@ -19,10 +19,10 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 		- [x] Set text color to black
 		- [x] Vertically center (parasite)
 		- [x] Add text layer in selected group/above selected layer
-	- [ ] Dialog
+	- [x] Dialog
 		- [x] Buttons to create text layer without closing
-		- [ ] Textarea to enter desired text
-		- [ ] Can select line to insert
+		- [x] Textarea to enter desired text
+		- [x] Can select line to insert
 	- [ ] Text styling (font, size, outline)
 		- [ ] Copy styles from existing layers
 		- [ ] Create new styles

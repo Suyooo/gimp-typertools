@@ -36,8 +36,8 @@ from gi.repository import Gtk
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
 
-PARASITE_NAME = "typertools/info"
-PARASITE_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
+PARASITE_LAYERINFO_NAME = "typertools/layerinfo"
+PARASITE_LAYERINFO_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
 
 PROCEDURE_OPEN_DIALOG = "typertools-open-dialog"
 PROCEDURE_CREATE_TEXT = "typertools-create-text"
@@ -85,6 +85,9 @@ def open_dialog(
 	dialog = GimpUi.Dialog(use_header_bar=use_header_bar, title="TyperTools")
 	GimpUi.window_set_transient(dialog)
 	dialog.add_button("Close", Gtk.ResponseType.CLOSE)
+	dialog.set_default_size(400, 500)
+
+	text_buffer = Gtk.TextBuffer.new()
 
 	vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10)
 	dialog.get_content_area().add(vbox)
@@ -95,14 +98,7 @@ def open_dialog(
 
 	create_button = GimpUi.Button(label="Create text")
 	create_button.connect(
-		"clicked",
-		lambda _: run_procedure(
-			PROCEDURE_CREATE_TEXT,
-			image,
-			text="Hello world",
-			font=Gimp.context_get_font(),
-			size=32,
-		),
+		"clicked", lambda _: handle_create_text_click(image, text_buffer)
 	)
 	create_button.set_visible(True)
 	vbox.add(create_button)
@@ -114,9 +110,40 @@ def open_dialog(
 	check_button.set_visible(True)
 	vbox.add(check_button)
 
+	scrolled_window = Gtk.ScrolledWindow.new()
+	scrolled_window.set_vexpand(True)
+	scrolled_window.set_visible(True)
+	text_view = Gtk.TextView.new_with_buffer(text_buffer)
+	text_view.set_left_margin(4)
+	text_view.set_right_margin(4)
+	text_view.set_top_margin(2)
+	text_view.set_bottom_margin(2)
+	text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+	text_view.set_accepts_tab(False)
+	text_view.set_visible(True)
+	scrolled_window.add(text_view)
+	vbox.add(scrolled_window)
+
 	dialog.run()
 	dialog.destroy()
 	return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
+
+
+def handle_create_text_click(image: Gimp.Image, buffer: Gtk.TextBuffer):
+	current_line_idx = buffer.get_iter_at_offset(
+		buffer.get_property("cursor-position")
+	).get_line()
+	start_pos = buffer.get_iter_at_line(current_line_idx)
+	end_pos = start_pos.copy()
+	end_pos.forward_to_line_end()
+
+	return run_procedure(
+		PROCEDURE_CREATE_TEXT,
+		image,
+		text=start_pos.get_visible_text(end_pos),
+		font=Gimp.context_get_font(),
+		size=32,
+	)
 
 
 def create_text(
@@ -176,11 +203,16 @@ def create_text(
 		# Store selection bounding box as parasite
 		text_layer.attach_parasite(
 			Gimp.Parasite.new(
-				PARASITE_NAME,
+				PARASITE_LAYERINFO_NAME,
 				Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
 				bytes_to_signed_int_list(
 					struct.pack(
-						PARASITE_STRUCT_FORMAT, 1, sel_x1, sel_y1, sel_x2, sel_y2
+						PARASITE_LAYERINFO_STRUCT_FORMAT,
+						1,
+						sel_x1,
+						sel_y1,
+						sel_x2,
+						sel_y2,
 					)
 				),
 			)
@@ -230,10 +262,11 @@ def check_parasite(
 ):
 	image = Gimp.get_images()[0]
 	layer = image.get_selected_layers()[0]
-	parasite = layer.get_parasite(PARASITE_NAME)
+	parasite = layer.get_parasite(PARASITE_LAYERINFO_NAME)
 	if parasite:
 		data = struct.unpack(
-			PARASITE_STRUCT_FORMAT, signed_int_list_to_bytes(parasite.get_data())
+			PARASITE_LAYERINFO_STRUCT_FORMAT,
+			signed_int_list_to_bytes(parasite.get_data()),
 		)
 		Gimp.message(f"unpacked {data}")
 	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
