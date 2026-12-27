@@ -136,7 +136,6 @@ def create_text(
 				image.insert_layer(text_layer, None, 0)
 	else:
 		image.insert_layer(text_layer, None, 0)
-	image.set_selected_layers([text_layer])
 
 	# Store selection bounding box as parasite
 	text_layer.attach_parasite(
@@ -176,6 +175,8 @@ def create_text(
 
 	image.undo_group_end()
 	Gimp.context_pop()
+
+	image.set_selected_layers([text_layer])
 
 
 def check_parasite(image: Gimp.Image):
