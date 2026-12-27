@@ -14,7 +14,7 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 # TODO
 
 - [ ] Feature parity with original TyperTools
-	- [ ] Text layer creation
+	- [x] Text layer creation
 		- [x] Create text box at selection area
 		- [x] Set text color to black
 		- [x] Vertically center (parasite)
@@ -42,5 +42,7 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 
 - [!2217: Vertical text alignment](https://gitlab.gnome.org/GNOME/gimp/-/merge_requests/2217) - would allow removal of
   the manual (somewhat inaccurate) text centering logic, planned for GIMP 3.4
+- [#9398: Assertion fails with parasite detachment](https://gitlab.gnome.org/GNOME/gimp/-/work_items/9398) - an error
+  message appears in terminal output when undoing then redoing a text layer creation, but it works fine
 - [#10306: Allow plugins to add docks](https://gitlab.gnome.org/GNOME/gimp/-/work_items/10306) - would be nicer than
   having the dialogs, no progress yet though

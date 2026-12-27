@@ -50,6 +50,21 @@ def signed_int_list_to_bytes(ints: list[int]):
 	return bytes([b + 256 if b < 0 else b for b in ints])
 
 
+def run_procedure(procedure_name: str, image: Gimp.Image, **kwargs):
+	pdb = Gimp.get_pdb()
+	assert pdb
+	proc = pdb.lookup_procedure(procedure_name)
+	if not proc:
+		raise NameError(f"Unknown procedure {procedure_name}")
+
+	config = proc.create_config()
+	config.set_property("run_mode", Gimp.RunMode.NONINTERACTIVE)
+	config.set_property("image", image)
+	for key, val in kwargs.items():
+		config.set_property(key, val)
+	proc.run(config)
+
+
 def open_dialog(
 	procedure: Gimp.Procedure,
 	run_mode: Gimp._RunModeValueType,
@@ -77,12 +92,16 @@ def open_dialog(
 	vbox.set_visible(True)
 
 	create_button = GimpUi.Button(label="Create text")
-	create_button.connect("clicked", lambda _: create_text(image))
+	create_button.connect(
+		"clicked", lambda _: run_procedure(PROCEDURE_CREATE_TEXT, image)
+	)
 	create_button.set_visible(True)
 	vbox.add(create_button)
 
 	check_button = GimpUi.Button(label="Check parasite")
-	check_button.connect("clicked", lambda _: check_parasite(image))
+	check_button.connect(
+		"clicked", lambda _: run_procedure(PROCEDURE_CHECK_PARASITE, image)
+	)
 	check_button.set_visible(True)
 	vbox.add(check_button)
 
@@ -92,8 +111,14 @@ def open_dialog(
 
 
 def create_text(
+	procedure: Gimp.Procedure,
+	run_mode: Gimp._RunModeValueType,
 	image: Gimp.Image,
+	drawables: Sequence[Gimp.Drawable],
+	config: Gimp.ProcedureConfig,
+	*data: Any,
 ):
+	print(procedure.get_blurb())
 	[_, has_selection, sel_x1, sel_y1, sel_x2, sel_y2] = image.get_selection().bounds(
 		image
 	)
@@ -111,75 +136,87 @@ def create_text(
 
 	Gimp.context_push()
 	image.undo_group_start()
-	selection_channel = image.get_selection().save(image)
+	try:
+		selection_channel = image.get_selection().save(image)
 
-	# Create new text layer with default style
-	font = Gimp.fonts_get_list()[0]
-	text_layer = Gimp.TextLayer.new(image, "Hello World", font, 32, Gimp.Unit.pixel())
-	if len(layers) > 0:
-		if layers[0].is_group_layer():
-			image.insert_layer(text_layer, layers[0], 0)
-		else:
-			parent = layers[0].get_parent()
-			if parent and parent.is_layer():
-				parent_layer: Gimp.Layer = parent  # ty: ignore[invalid-assignment]
-				image.insert_layer(
-					text_layer,
-					parent_layer,
-					parent_layer.get_children().index(layers[0]),
-				)
-			elif layers[0] in image.get_layers():
-				image.insert_layer(
-					text_layer, None, image.get_layers().index(layers[0])
-				)
-			else:
-				image.insert_layer(text_layer, None, 0)
-	else:
-		image.insert_layer(text_layer, None, 0)
-
-	# Store selection bounding box as parasite
-	text_layer.attach_parasite(
-		Gimp.Parasite.new(
-			PARASITE_NAME,
-			Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
-			bytes_to_signed_int_list(
-				struct.pack(PARASITE_STRUCT_FORMAT, 1, sel_x1, sel_y1, sel_x2, sel_y2)
-			),
+		# Create new text layer with default style
+		font = Gimp.fonts_get_list()[0]
+		text_layer = Gimp.TextLayer.new(
+			image, "Hello World", font, 32, Gimp.Unit.pixel()
 		)
-	)
+		if len(layers) > 0:
+			if layers[0].is_group_layer():
+				image.insert_layer(text_layer, layers[0], 0)
+			else:
+				parent = layers[0].get_parent()
+				if parent and parent.is_layer():
+					parent_layer: Gimp.Layer = parent  # ty: ignore[invalid-assignment]
+					image.insert_layer(
+						text_layer,
+						parent_layer,
+						parent_layer.get_children().index(layers[0]),
+					)
+				elif layers[0] in image.get_layers():
+					image.insert_layer(
+						text_layer, None, image.get_layers().index(layers[0])
+					)
+				else:
+					image.insert_layer(text_layer, None, 0)
+		else:
+			image.insert_layer(text_layer, None, 0)
 
-	# Set position and base properties
-	if COLOR_BLACK:
-		text_layer.set_color(COLOR_BLACK)
-	text_layer.set_justification(Gimp.TextJustification.CENTER)
-	text_layer.set_offsets(sel_x1, sel_y1)
-	text_layer.resize(sel_x2 - sel_x1, sel_y2 - sel_y1)
+		# Store selection bounding box as parasite
+		text_layer.attach_parasite(
+			Gimp.Parasite.new(
+				PARASITE_NAME,
+				Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
+				bytes_to_signed_int_list(
+					struct.pack(
+						PARASITE_STRUCT_FORMAT, 1, sel_x1, sel_y1, sel_x2, sel_y2
+					)
+				),
+			)
+		)
 
-	# Center vertically by selecting the text by alpha and using the bounds of that selection to estimate text height
-	image.select_item(Gimp.ChannelOps.REPLACE, text_layer)
-	[_, _, _, text_y1, _, text_y2] = image.get_selection().bounds(image)
-	text_height = text_y2 - text_y1
-	text_offset_y = text_y1 - sel_y1
-	text_layer.set_offsets(
-		sel_x1, ((sel_y2 - sel_y1) - text_height) // 2 - text_offset_y + sel_y1
-	)
+		# Set position and base properties
+		if COLOR_BLACK:
+			text_layer.set_color(COLOR_BLACK)
+		text_layer.set_justification(Gimp.TextJustification.CENTER)
+		text_layer.set_offsets(sel_x1, sel_y1)
+		text_layer.resize(sel_x2 - sel_x1, sel_y2 - sel_y1)
 
-	# Resize text layer to cover selected area
-	text_layer.resize(sel_x2 - sel_x1, text_offset_y + text_height)
+		# Center vertically by selecting the text by alpha and using the bounds of that selection to estimate text height
+		image.select_item(Gimp.ChannelOps.REPLACE, text_layer)
+		[_, _, _, text_y1, _, text_y2] = image.get_selection().bounds(image)
+		text_height = text_y2 - text_y1
+		text_offset_y = text_y1 - sel_y1
+		text_layer.set_offsets(
+			sel_x1, ((sel_y2 - sel_y1) - text_height) // 2 - text_offset_y + sel_y1
+		)
 
-	# Restore selection
-	image.select_item(Gimp.ChannelOps.REPLACE, selection_channel)
-	image.remove_channel(selection_channel)
+		# Resize text layer to cover selected area
+		text_layer.resize(sel_x2 - sel_x1, text_offset_y + text_height)
 
-	Gimp.displays_flush()
-
-	image.undo_group_end()
-	Gimp.context_pop()
+		# Restore selection
+		image.select_item(Gimp.ChannelOps.REPLACE, selection_channel)
+		image.remove_channel(selection_channel)
+	finally:
+		image.undo_group_end()
+		Gimp.context_pop()
+		Gimp.displays_flush()
 
 	image.set_selected_layers([text_layer])
+	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
 
 
-def check_parasite(image: Gimp.Image):
+def check_parasite(
+	procedure: Gimp.Procedure,
+	run_mode: Gimp._RunModeValueType,
+	image: Gimp.Image,
+	drawables: Sequence[Gimp.Drawable],
+	config: Gimp.ProcedureConfig,
+	*data: Any,
+):
 	image = Gimp.get_images()[0]
 	layer = image.get_selected_layers()[0]
 	parasite = layer.get_parasite(PARASITE_NAME)
@@ -188,6 +225,7 @@ def check_parasite(image: Gimp.Image):
 			PARASITE_STRUCT_FORMAT, signed_int_list_to_bytes(parasite.get_data())
 		)
 		Gimp.message(f"unpacked {data}")
+	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
 
 
 class TestDialogPlugin(Gimp.PlugIn):
@@ -199,13 +237,26 @@ class TestDialogPlugin(Gimp.PlugIn):
 		return False
 
 	def do_query_procedures(self):
-		return [PROCEDURE_OPEN_DIALOG]
+		return [PROCEDURE_CHECK_PARASITE, PROCEDURE_CREATE_TEXT, PROCEDURE_OPEN_DIALOG]
 
 	def do_create_procedure(self, name):
-		if name == PROCEDURE_OPEN_DIALOG:
+		if name == PROCEDURE_CHECK_PARASITE:
+			procedure = Gimp.ImageProcedure.new(
+				self, name, Gimp.PDBProcType.PLUGIN, check_parasite, None
+			)
+			procedure.set_documentation("TyperTools Check Parasite", None, name)
+			procedure.set_menu_label("TyperTools Check Parasite")
+		elif name == PROCEDURE_CREATE_TEXT:
+			procedure = Gimp.ImageProcedure.new(
+				self, name, Gimp.PDBProcType.PLUGIN, create_text, None
+			)
+			procedure.set_documentation("TyperTools Create Text", None, name)
+			procedure.set_menu_label("TyperTools Create Text")
+		elif name == PROCEDURE_OPEN_DIALOG:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, open_dialog, None
 			)
+			procedure.set_documentation("TyperTools Open Dialog", None, name)
 			procedure.set_sensitivity_mask(
 				Gimp.ProcedureSensitivityMask.NO_DRAWABLES
 				| Gimp.ProcedureSensitivityMask.DRAWABLE
@@ -216,7 +267,6 @@ class TestDialogPlugin(Gimp.PlugIn):
 		else:
 			raise ValueError(f"Unhandled procedure {name}")
 
-		procedure.set_documentation("TyperTools", "TyperTools", name)
 		procedure.set_attribution("Suyooo", "Suyooo", "2026")
 		return procedure
 
