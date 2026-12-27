@@ -18,7 +18,7 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 		- [x] Create text box at selection area
 		- [x] Set text color to black
 		- [x] Vertically center (parasite)
-		- [ ] Add text layer in selected group/above selected layer
+		- [x] Add text layer in selected group/above selected layer
 	- [ ] Dialog
 		- [x] Buttons to create text layer without closing
 		- [ ] Textarea to enter desired text

@@ -107,13 +107,35 @@ def create_text(
 		errorDialog.run()
 		return
 
+	layers = image.get_selected_layers()
+
 	Gimp.context_push()
+	image.undo_group_start()
 	selection_channel = image.get_selection().save(image)
 
 	# Create new text layer with default style
 	font = Gimp.fonts_get_list()[0]
 	text_layer = Gimp.TextLayer.new(image, "Hello World", font, 32, Gimp.Unit.pixel())
-	image.insert_layer(text_layer, None, 0)
+	if len(layers) > 0:
+		if layers[0].is_group_layer():
+			image.insert_layer(text_layer, layers[0], 0)
+		else:
+			parent = layers[0].get_parent()
+			if parent and parent.is_layer():
+				parent_layer: Gimp.Layer = parent  # ty: ignore[invalid-assignment]
+				image.insert_layer(
+					text_layer,
+					parent_layer,
+					parent_layer.get_children().index(layers[0]),
+				)
+			elif layers[0] in image.get_layers():
+				image.insert_layer(
+					text_layer, None, image.get_layers().index(layers[0])
+				)
+			else:
+				image.insert_layer(text_layer, None, 0)
+	else:
+		image.insert_layer(text_layer, None, 0)
 	image.set_selected_layers([text_layer])
 
 	# Store selection bounding box as parasite
@@ -152,6 +174,7 @@ def create_text(
 
 	Gimp.displays_flush()
 
+	image.undo_group_end()
 	Gimp.context_pop()
 
 
