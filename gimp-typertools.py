@@ -19,6 +19,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import gi
+from gi.repository import GLib, GObject
 
 gi.require_version("Gimp", "3.0")
 from gi.repository import Gimp
@@ -27,12 +28,13 @@ gi.require_version("GimpUi", "3.0")
 from gi.repository import GimpUi
 
 gi.require_version("Gegl", "0.4")
-from gi.repository import Gegl, GLib
+from gi.repository import Gegl
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
 
 COLOR_BLACK: Gegl.Color | None = None
+COLOR_WHITE: Gegl.Color | None = None
 
 PARASITE_NAME = "typertools/info"
 PARASITE_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
@@ -93,7 +95,14 @@ def open_dialog(
 
 	create_button = GimpUi.Button(label="Create text")
 	create_button.connect(
-		"clicked", lambda _: run_procedure(PROCEDURE_CREATE_TEXT, image)
+		"clicked",
+		lambda _: run_procedure(
+			PROCEDURE_CREATE_TEXT,
+			image,
+			text="Hello world",
+			font=Gimp.context_get_font(),
+			size=32,
+		),
 	)
 	create_button.set_visible(True)
 	vbox.add(create_button)
@@ -118,7 +127,6 @@ def create_text(
 	config: Gimp.ProcedureConfig,
 	*data: Any,
 ):
-	print(procedure.get_blurb())
 	[_, has_selection, sel_x1, sel_y1, sel_x2, sel_y2] = image.get_selection().bounds(
 		image
 	)
@@ -140,10 +148,10 @@ def create_text(
 		selection_channel = image.get_selection().save(image)
 
 		# Create new text layer with default style
-		font = Gimp.fonts_get_list()[0]
-		text_layer = Gimp.TextLayer.new(
-			image, "Hello World", font, 32, Gimp.Unit.pixel()
-		)
+		text: str = config.get_property("text")
+		font: Gimp.Font = config.get_property("font")
+		size: int = config.get_property("size")
+		text_layer = Gimp.TextLayer.new(image, text, font, size, Gimp.Unit.pixel())
 		if len(layers) > 0:
 			if layers[0].is_group_layer():
 				image.insert_layer(text_layer, layers[0], 0)
@@ -178,10 +186,13 @@ def create_text(
 			)
 		)
 
-		# Set position and base properties
-		if COLOR_BLACK:
-			text_layer.set_color(COLOR_BLACK)
+		# Set initial position and base properties
+		assert COLOR_BLACK and COLOR_WHITE
+		text_layer.set_color(COLOR_BLACK)
 		text_layer.set_justification(Gimp.TextJustification.CENTER)
+		text_layer.set_outline(Gimp.TextOutline.STROKE_FILL)
+		text_layer.set_outline_width(2, Gimp.Unit.pixel())
+		text_layer.set_outline_color(COLOR_WHITE)
 		text_layer.set_offsets(sel_x1, sel_y1)
 		text_layer.resize(sel_x2 - sel_x1, sel_y2 - sel_y1)
 
@@ -230,8 +241,9 @@ def check_parasite(
 
 class TestDialogPlugin(Gimp.PlugIn):
 	def __init__(self):
-		global COLOR_BLACK
+		global COLOR_BLACK, COLOR_WHITE
 		COLOR_BLACK = Gimp.color_parse_name("black")
+		COLOR_WHITE = Gimp.color_parse_name("white")
 
 	def do_set_i18n(self, procname):
 		return False
@@ -252,6 +264,22 @@ class TestDialogPlugin(Gimp.PlugIn):
 			)
 			procedure.set_documentation("TyperTools Create Text", None, name)
 			procedure.set_menu_label("TyperTools Create Text")
+
+			procedure.add_string_argument(
+				"text", "_Text", "Text", "", GObject.ParamFlags.READWRITE
+			)
+			procedure.add_font_argument(
+				"font",
+				"_Font",
+				"Font",
+				False,
+				Gimp.Font.get_by_name("Sans-serif"),
+				False,
+				GObject.ParamFlags.READWRITE,
+			)
+			procedure.add_int_argument(
+				"size", "_Size", "Size", 1, 512, 32, GObject.ParamFlags.READWRITE
+			)
 		elif name == PROCEDURE_OPEN_DIALOG:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, open_dialog, None

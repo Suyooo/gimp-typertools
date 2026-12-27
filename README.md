@@ -1,4 +1,4 @@
-An alternative to the TyperTools plugin for GIMP 3. Example script here is currently from the GIMP examples https://gitlab.gnome.org/GNOME/gimp/-/blob/master/plug-ins/python/test-dialog.py
+An alternative to the Photoshop TyperTools plugin for GIMP 3.
 
 # Generate GIMP library type stubs
 
