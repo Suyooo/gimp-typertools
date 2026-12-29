@@ -13,6 +13,7 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+import cairo
 import struct
 import sys
 from collections.abc import Sequence
@@ -31,7 +32,7 @@ gi.require_version("Gegl", "0.4")
 from gi.repository import Gegl
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk
+from gi.repository import Gdk, Gtk
 
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
@@ -65,6 +66,41 @@ def run_procedure(procedure_name: str, image: Gimp.Image, **kwargs):
 	for key, val in kwargs.items():
 		config.set_property(key, val)
 	proc.run(config)
+
+
+def on_overlay_realize(draw_area: Gtk.DrawingArea):
+	window = draw_area.get_window()
+	if window:
+		window.set_pass_through(True)
+
+
+def on_overlay_draw(
+	draw_area: Gtk.DrawingArea, ctx: cairo.Context, text_view: Gtk.TextView
+):
+	iter = text_view.get_buffer().get_iter_at_line(1)
+
+	yoff = 0
+	font_metrics = text_view.get_pango_context().get_metrics()
+	if font_metrics:
+		# yoff = average of descender height and distance between line top and logical text top
+		# See https://docs.gtk.org/Pango/struct.FontMetrics.html for a neat diagram
+		yoff = (1 - (font_metrics.get_ascent() / font_metrics.get_height())) / 2
+
+	ctx.set_line_width(0.5)
+	ctx.set_source_rgba(0, 0, 0, 1)
+
+	while not iter.is_end():
+		[y, h] = text_view.get_line_yrange(iter)
+		ctx.move_to(0, y + h * yoff + 0.5)
+		ctx.line_to(draw_area.get_allocated_width(), y + h * yoff + 0.5)
+		ctx.stroke()
+		iter.forward_line()
+
+
+def on_text_view_draw(
+	text_view: Gtk.TextView, ctx: cairo.Context, draw_area: Gtk.DrawingArea
+):
+	draw_area.queue_draw()
 
 
 def open_dialog(
@@ -110,6 +146,8 @@ def open_dialog(
 	check_button.set_visible(True)
 	vbox.add(check_button)
 
+	overlay = Gtk.Overlay.new()
+	overlay.set_visible(True)
 	scrolled_window = Gtk.ScrolledWindow.new()
 	scrolled_window.set_vexpand(True)
 	scrolled_window.set_visible(True)
@@ -122,7 +160,16 @@ def open_dialog(
 	text_view.set_accepts_tab(False)
 	text_view.set_visible(True)
 	scrolled_window.add(text_view)
-	vbox.add(scrolled_window)
+	overlay.add(scrolled_window)
+	draw_area = Gtk.DrawingArea.new()
+	draw_area.set_visible(True)
+	overlay.add_overlay(draw_area)
+	overlay.set_overlay_pass_through(draw_area, True)
+	vbox.add(overlay)
+
+	draw_area.connect("realize", on_overlay_realize)
+	draw_area.connect("draw", on_overlay_draw, text_view)
+	text_view.connect("draw", on_text_view_draw, overlay)
 
 	dialog.run()
 	dialog.destroy()
