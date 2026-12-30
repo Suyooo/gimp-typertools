@@ -32,7 +32,7 @@ gi.require_version("Gegl", "0.4")
 from gi.repository import Gegl
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gtk
+from gi.repository import Gdk, Gtk, Pango
 
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
@@ -77,23 +77,38 @@ def on_overlay_realize(draw_area: Gtk.DrawingArea):
 def on_overlay_draw(
 	draw_area: Gtk.DrawingArea, ctx: cairo.Context, text_view: Gtk.TextView
 ):
-	iter = text_view.get_buffer().get_iter_at_line(1)
+	iter = text_view.get_buffer().get_iter_at_line(0)
+	cur_pos = text_view.get_buffer().get_property("cursor-position")
+	cur_line = text_view.get_buffer().get_iter_at_offset(cur_pos)
+	cur_line.backward_chars(cur_line.get_line_offset())
 
 	yoff = 0
 	font_metrics = text_view.get_pango_context().get_metrics()
-	if font_metrics:
-		# yoff = average of descender height and distance between line top and logical text top
-		# See https://docs.gtk.org/Pango/struct.FontMetrics.html for a neat diagram
-		yoff = (1 - (font_metrics.get_ascent() / font_metrics.get_height())) / 2
+	font_desc = text_view.get_pango_context().get_font_description()
+	assert font_metrics and font_desc
+	# yoff = average of descender height and distance between line top and logical text top
+	# See https://docs.gtk.org/Pango/struct.FontMetrics.html for a neat diagram
+	yoff = (1 - (font_metrics.get_ascent() / font_metrics.get_height())) / 2 * (
+		font_desc.get_size() / Pango.SCALE
+	) + 1
 
 	ctx.set_line_width(0.5)
-	ctx.set_source_rgba(0, 0, 0, 1)
 
 	while not iter.is_end():
 		[y, h] = text_view.get_line_yrange(iter)
-		ctx.move_to(0, y + h * yoff + 0.5)
-		ctx.line_to(draw_area.get_allocated_width(), y + h * yoff + 0.5)
-		ctx.stroke()
+		line_y = y + yoff + 0.5
+
+		if iter.equal(cur_line):
+			ctx.set_source_rgba(0, 0, 1, 0.1)
+			ctx.rectangle(0, line_y, draw_area.get_allocated_width(), h)
+			ctx.fill()
+
+		if not iter.is_start():
+			ctx.set_source_rgba(0, 0, 0, 1)
+			ctx.move_to(0, line_y)
+			ctx.line_to(draw_area.get_allocated_width(), line_y)
+			ctx.stroke()
+
 		iter.forward_line()
 
 
@@ -147,7 +162,7 @@ def open_dialog(
 	vbox.set_margin_top(12)
 	vbox.set_visible(True)
 
-	create_button = GimpUi.Button(label="Create text")
+	create_button = GimpUi.Button(label="Insert highlighted line as text layer")
 	create_button.connect(
 		"clicked", lambda _: handle_create_text_click(image, text_input_buffer)
 	)
@@ -230,7 +245,24 @@ def create_text(
 			buttons=Gtk.ButtonsType.CLOSE,
 		)
 		errorDialog.run()
-		return
+		return procedure.new_return_values(
+			Gimp.PDBStatusType.CALLING_ERROR, GLib.Error()
+		)
+
+	text: str = config.get_property("text")
+	font: Gimp.Font = config.get_property("font")
+	size: int = config.get_property("size")
+
+	if not text:
+		errorDialog = Gtk.MessageDialog(
+			message_type=Gtk.MessageType.ERROR,
+			text="No text in this line.",
+			buttons=Gtk.ButtonsType.CLOSE,
+		)
+		errorDialog.run()
+		return procedure.new_return_values(
+			Gimp.PDBStatusType.CALLING_ERROR, GLib.Error()
+		)
 
 	layers = image.get_selected_layers()
 
@@ -240,9 +272,6 @@ def create_text(
 		selection_channel = image.get_selection().save(image)
 
 		# Create new text layer with default style
-		text: str = config.get_property("text")
-		font: Gimp.Font = config.get_property("font")
-		size: int = config.get_property("size")
 		text_layer = Gimp.TextLayer.new(image, text, font, size, Gimp.Unit.pixel())
 		if len(layers) > 0:
 			if layers[0].is_group_layer():
