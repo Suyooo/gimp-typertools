@@ -13,12 +13,12 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import cairo
 import struct
 import sys
 from collections.abc import Sequence
 from typing import Any
 
+import cairo
 import gi
 from gi.repository import GLib, GObject
 
@@ -111,7 +111,7 @@ def open_dialog(
 	config: Gimp.ProcedureConfig,
 	*data: Any,
 ):
-	GimpUi.init("python-fu-test-dialog")
+	GimpUi.init("TyperTools")
 	Gegl.init(None)
 
 	gtk_settings = Gtk.Settings.get_default()
@@ -123,7 +123,22 @@ def open_dialog(
 	dialog.add_button("Close", Gtk.ResponseType.CLOSE)
 	dialog.set_default_size(400, 500)
 
-	text_buffer = Gtk.TextBuffer.new()
+	css = Gtk.CssProvider.new()
+	css.load_from_data("""
+		#text_input {
+			background-color: #fafafa;
+		}
+		#text_input textview, #text_input text {
+			background: none;
+		}
+	""")
+	screen = Gdk.Screen.get_default()
+	assert screen
+	dialog.get_style_context().add_provider_for_screen(
+		screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+	)
+
+	text_input_buffer = Gtk.TextBuffer.new()
 
 	vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10)
 	dialog.get_content_area().add(vbox)
@@ -134,7 +149,7 @@ def open_dialog(
 
 	create_button = GimpUi.Button(label="Create text")
 	create_button.connect(
-		"clicked", lambda _: handle_create_text_click(image, text_buffer)
+		"clicked", lambda _: handle_create_text_click(image, text_input_buffer)
 	)
 	create_button.set_visible(True)
 	vbox.add(create_button)
@@ -146,12 +161,15 @@ def open_dialog(
 	check_button.set_visible(True)
 	vbox.add(check_button)
 
+	text_input_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+	text_input_container.set_visible(True)
+	text_input_container.set_name("text_input")
 	overlay = Gtk.Overlay.new()
 	overlay.set_visible(True)
 	scrolled_window = Gtk.ScrolledWindow.new()
 	scrolled_window.set_vexpand(True)
 	scrolled_window.set_visible(True)
-	text_view = Gtk.TextView.new_with_buffer(text_buffer)
+	text_view = Gtk.TextView.new_with_buffer(text_input_buffer)
 	text_view.set_left_margin(4)
 	text_view.set_right_margin(4)
 	text_view.set_top_margin(2)
@@ -160,12 +178,12 @@ def open_dialog(
 	text_view.set_accepts_tab(False)
 	text_view.set_visible(True)
 	scrolled_window.add(text_view)
-	overlay.add(scrolled_window)
 	draw_area = Gtk.DrawingArea.new()
 	draw_area.set_visible(True)
-	overlay.add_overlay(draw_area)
-	overlay.set_overlay_pass_through(draw_area, True)
-	vbox.add(overlay)
+	overlay.add(draw_area)
+	overlay.add_overlay(scrolled_window)
+	text_input_container.add(overlay)
+	vbox.add(text_input_container)
 
 	draw_area.connect("realize", on_overlay_realize)
 	draw_area.connect("draw", on_overlay_draw, text_view)
