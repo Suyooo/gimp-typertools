@@ -37,6 +37,7 @@ from gi.repository import Gdk, Gtk, Pango
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
 
+PARASITE_GLOBAL_TEXT = "typertools/inputtext"
 PARASITE_LAYERINFO_NAME = "typertools/layerinfo"
 PARASITE_LAYERINFO_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
 
@@ -162,6 +163,23 @@ def open_dialog(
 	)
 
 	text_input_buffer = Gtk.TextBuffer.new()
+	text_parasite = Gimp.get_parasite(PARASITE_GLOBAL_TEXT)
+	if text_parasite:
+		text_input_buffer.set_text(bytes(text_parasite.get_data()).decode("utf-8"))
+	text_input_buffer.connect(
+		"changed",
+		lambda _: Gimp.attach_parasite(
+			Gimp.Parasite.new(
+				PARASITE_GLOBAL_TEXT,
+				0,
+				text_input_buffer.get_text(
+					text_input_buffer.get_start_iter(),
+					text_input_buffer.get_end_iter(),
+					True,
+				).encode("utf-8"),
+			)
+		),
+	)
 
 	vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10)
 	dialog.get_content_area().add(vbox)
