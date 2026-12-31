@@ -170,6 +170,10 @@ def open_dialog(
 	vbox.set_margin_top(12)
 	vbox.set_visible(True)
 
+	name_label = Gtk.Label(label=f"Inserting into {image.get_name()}")
+	name_label.set_visible(True)
+	vbox.add(name_label)
+
 	create_button = GimpUi.Button(label="Insert highlighted line as text layer")
 	create_button.connect(
 		"clicked", lambda _: handle_create_text_click(image, text_input_buffer)
@@ -227,7 +231,7 @@ def handle_create_text_click(image: Gimp.Image, buffer: Gtk.TextBuffer):
 
 	result = run_procedure(
 		PROCEDURE_CREATE_TEXT,
-		image,
+		image=image,
 		text=start_pos.get_visible_text(end_pos),
 		font=Gimp.context_get_font(),
 		size=32,

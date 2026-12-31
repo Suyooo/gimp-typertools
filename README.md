@@ -1,6 +1,6 @@
 An alternative to the Photoshop TyperTools plugin for GIMP 3.
 
-# Usage
+## Usage
 
 This is obviously still in development, but it's technically already somewhat usable. If you wanna try, here's how to:
 
@@ -13,9 +13,15 @@ This is obviously still in development, but it's technically already somewhat us
    selection tool you want - fuzzy, lasso, rectangle, circle...)
 1. Hit the `Insert highlighted line as text layer` button - and done. Repeat previous step for every speech bubble!
 
-# Development
+### Current differences
 
-## TODO
+- If you switch images keeping the TyperTools dialog open, text will still be inserted into the previous image. You'll
+  have to close and reopen the dialog when you move to another image.
+  - This will be fixed when GIMP 3.3 releases.
+
+## Development
+
+### TODO
 
 - [ ] Feature parity with original TyperTools
 	- [x] Text layer creation
@@ -27,7 +33,7 @@ This is obviously still in development, but it's technically already somewhat us
 		- [x] Buttons to create text layer without closing
 		- [x] Textarea to enter desired text
 		- [x] Can select line to insert
-		- [ ] Insert into currently active image instead of image where dialog was opened
+		- [~] Insert into currently active image instead of image where dialog was opened (see issues below)
 	- [ ] Text styling (font, size, outline)
 		- [ ] Copy styles from existing layers
 		- [ ] Create new styles
@@ -43,7 +49,7 @@ This is obviously still in development, but it's technically already somewhat us
 	- [ ] Automatically use white text color if selection area is black
 	- [ ] Auto-clean - selected area on a selected layer is automatically filled with background color
 
-## Generate GIMP library type stubs
+### Generate GIMP library type stubs
 
 Using the stub generator from https://github.com/pygobject/pygobject-stubs
 
@@ -54,10 +60,13 @@ python -m pygobject_stub_generator Gimp 3.0 -u ~/Nextcloud/Projekte/gimp-typerto
 python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typertools/.venv/lib/python3.*/site-packages/gi-stubs/repository/GimpUi.pyi
 ```
 
-## Relevant GIMP issues
+### Relevant GIMP issues
 
 - [!2217: Vertical text alignment](https://gitlab.gnome.org/GNOME/gimp/-/merge_requests/2217) - would allow removal of
-  the manual (somewhat inaccurate) text centering logic, planned for GIMP 3.4
+  the manual (somewhat inaccurate) text centering logic, currently stalled but planned for GIMP 3.4
+- [!2923: Allow querying currently active image](https://gitlab.gnome.org/GNOME/gimp/-/merge_requests/2923) - would
+  allow using the plugin on multiple images without having to close and reopen the dialog in-between. Already merged,
+  planned for release in GIMP 3.3
 - [#9398: Assertion fails with parasite detachment](https://gitlab.gnome.org/GNOME/gimp/-/work_items/9398) - an error
   message appears in terminal output when undoing then redoing a text layer creation, but it works fine
 - [#10306: Allow plugins to add docks](https://gitlab.gnome.org/GNOME/gimp/-/work_items/10306) - would be nicer than
@@ -65,4 +74,4 @@ python -m pygobject_stub_generator GimpUi 3.0 -u ~/Nextcloud/Projekte/gimp-typer
 
 ---
 
-This plugin is proudly created with zero usage of GenAI.
+This tool is proudly created with zero usage of GenAI.
