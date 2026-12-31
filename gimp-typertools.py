@@ -53,7 +53,9 @@ def signed_int_list_to_bytes(ints: list[int]):
 	return bytes([b + 256 if b < 0 else b for b in ints])
 
 
-def run_procedure(procedure_name: str, image: Gimp.Image, **kwargs):
+def run_procedure(
+	procedure_name: str, image: Gimp.Image, **kwargs
+) -> Gimp.PDBStatusType | None:
 	pdb = Gimp.get_pdb()
 	assert pdb
 	proc = pdb.lookup_procedure(procedure_name)
@@ -65,7 +67,13 @@ def run_procedure(procedure_name: str, image: Gimp.Image, **kwargs):
 	config.set_property("image", image)
 	for key, val in kwargs.items():
 		config.set_property(key, val)
-	proc.run(config)
+
+	result = proc.run(config)
+	if result.length() > 0:
+		first = result.index(0)
+		if isinstance(first, Gimp.PDBStatusType):
+			return first
+	return None
 
 
 def on_overlay_realize(draw_area: Gtk.DrawingArea):
@@ -217,13 +225,17 @@ def handle_create_text_click(image: Gimp.Image, buffer: Gtk.TextBuffer):
 	end_pos = start_pos.copy()
 	end_pos.forward_to_line_end()
 
-	return run_procedure(
+	result = run_procedure(
 		PROCEDURE_CREATE_TEXT,
 		image,
 		text=start_pos.get_visible_text(end_pos),
 		font=Gimp.context_get_font(),
 		size=32,
 	)
+
+	if result == Gimp.PDBStatusType.SUCCESS:
+		end_pos.forward_line()
+		buffer.place_cursor(end_pos)
 
 
 def create_text(
