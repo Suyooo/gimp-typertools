@@ -47,8 +47,6 @@
 										<child>
 											<object class="GtkDrawingArea" id="drawingarea_input">
 												<property name="visible">true</property>
-												<signal name="realize"
-													handler="on_drawingarea_input_realize" />
 												<signal name="draw"
 													handler="on_drawingarea_input_draw" />
 											</object>

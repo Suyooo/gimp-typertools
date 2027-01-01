@@ -7,5 +7,5 @@ PARASITE_LAYERINFO_NAME = "typertools/layerinfo"
 PARASITE_LAYERINFO_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
 
 PROCEDURE_OPEN_DIALOG = "typertools-open-dialog"
-PROCEDURE_CREATE_TEXT = "typertools-create-text"
+PROCEDURE_INSERT_TEXT = "typertools-insert-text"
 PROCEDURE_CHECK_PARASITE = "typertools-check-parasite"

@@ -14,319 +14,28 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-import struct
 import sys
-from collections.abc import Sequence
-from typing import Any
 
-import cairo
 import gi
-from gi.repository import GLib, GObject
+from gi.repository import GObject
 
 import constants
-from ui.dialog import Dialog
-from utils import bytes_to_signed_int_list, run_procedure, signed_int_list_to_bytes
+from procedures.check_parasite import check_parasite
+from procedures.insert_text import insert_text
+from procedures.open_dialog import open_dialog
 
 gi.require_version("Gimp", constants.GI_VERSION_GIMP)
 from gi.repository import Gimp
 
-gi.require_version("GimpUi", constants.GI_VERSION_GIMP)
-from gi.repository import GimpUi
 
-gi.require_version("Gegl", constants.GI_VERSION_GEGL)
-from gi.repository import Gegl
-
-gi.require_version("Gtk", constants.GI_VERSION_GTK)
-from gi.repository import Gtk, Pango
-
-COLOR_BLACK: Gegl.Color | None = None
-COLOR_WHITE: Gegl.Color | None = None
-
-
-def on_drawingarea_input_realize(draw_area: Gtk.DrawingArea):
-	window = draw_area.get_window()
-	if window:
-		window.set_pass_through(True)
-
-
-def on_drawingarea_input_draw(
-	draw_area: Gtk.DrawingArea, ctx: cairo.Context, text_view: Gtk.TextView
-):
-	iter = text_view.get_buffer().get_iter_at_line(0)
-	cur_pos = text_view.get_buffer().get_property("cursor-position")
-	cur_line = text_view.get_buffer().get_iter_at_offset(cur_pos)
-	cur_line.backward_chars(cur_line.get_line_offset())
-
-	yoff = 0
-	font_metrics = text_view.get_pango_context().get_metrics()
-	font_desc = text_view.get_pango_context().get_font_description()
-	assert font_metrics and font_desc
-	# yoff = average of descender height and distance between line top and logical text top
-	# See https://docs.gtk.org/Pango/struct.FontMetrics.html for a neat diagram
-	yoff = (1 - (font_metrics.get_ascent() / font_metrics.get_height())) / 2 * (
-		font_desc.get_size() / Pango.SCALE
-	) + 1
-
-	ctx.set_line_width(0.5)
-
-	while not iter.is_end():
-		[y, h] = text_view.get_line_yrange(iter)
-		line_y = y + yoff + 0.5
-
-		if iter.equal(cur_line):
-			ctx.set_source_rgba(0, 0, 1, 0.1)
-			ctx.rectangle(0, line_y, draw_area.get_allocated_width(), h)
-			ctx.fill()
-
-		if not iter.is_start():
-			ctx.set_source_rgba(0, 0, 0, 1)
-			ctx.move_to(0, line_y)
-			ctx.line_to(draw_area.get_allocated_width(), line_y)
-			ctx.stroke()
-
-		iter.forward_line()
-
-
-def on_textview_input_draw(
-	text_view: Gtk.TextView, ctx: cairo.Context, draw_area: Gtk.DrawingArea
-):
-	draw_area.queue_draw()
-
-
-def open_dialog(
-	procedure: Gimp.Procedure,
-	run_mode: Gimp._RunModeValueType,
-	image: Gimp.Image,
-	drawables: Sequence[Gimp.Drawable],
-	config: Gimp.ProcedureConfig,
-	*data: Any,
-):
-	GimpUi.init("TyperTools")
-	Gegl.init(None)
-
-	dialog = Dialog("ui/main.ui", css=True)
-
-	name_label = dialog.get_object("label_filename", Gtk.Label)
-	name_label.set_label(f"Inserting into {image.get_name()}")
-
-	drawingarea_input = dialog.get_object("drawingarea_input", Gtk.DrawingArea)
-	textview_input = dialog.get_object("textview_input", Gtk.TextView)
-	textbuffer_input = textview_input.get_buffer()
-
-	input_parasite = Gimp.get_parasite(constants.PARASITE_GLOBAL_TEXT)
-	if input_parasite:
-		textbuffer_input.set_text(bytes(input_parasite.get_data()).decode("utf-8"))
-	textbuffer_input.connect(
-		"changed",
-		lambda _: Gimp.attach_parasite(
-			Gimp.Parasite.new(
-				constants.PARASITE_GLOBAL_TEXT,
-				0,
-				textbuffer_input.get_text(
-					textbuffer_input.get_start_iter(),
-					textbuffer_input.get_end_iter(),
-					True,
-				).encode("utf-8"),
-			)
-		),
-	)
-
-	dialog.builder.connect_signals(
-		{
-			"on_button_insert_clicked": lambda _: on_button_insert_clicked(
-				image, textbuffer_input
-			),
-			"on_button_parasite_clicked": lambda _: run_procedure(
-				constants.PROCEDURE_CHECK_PARASITE, image
-			),
-			"on_drawingarea_input_realize": on_drawingarea_input_realize,
-			"on_drawingarea_input_draw": lambda d, c: on_drawingarea_input_draw(
-				d, c, textview_input
-			),
-			"on_textview_input_draw": lambda t, c: on_textview_input_draw(
-				t, c, drawingarea_input
-			),
-		}
-	)
-
-	dialog.run()
-	return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
-
-
-def on_button_insert_clicked(image: Gimp.Image, buffer: Gtk.TextBuffer):
-	current_line_idx = buffer.get_iter_at_offset(
-		buffer.get_property("cursor-position")
-	).get_line()
-	start_pos = buffer.get_iter_at_line(current_line_idx)
-	end_pos = start_pos.copy()
-	end_pos.forward_to_line_end()
-
-	result = run_procedure(
-		constants.PROCEDURE_CREATE_TEXT,
-		image=image,
-		text=start_pos.get_visible_text(end_pos),
-		font=Gimp.context_get_font(),
-		size=32,
-	)
-
-	if result == Gimp.PDBStatusType.SUCCESS:
-		end_pos.forward_line()
-		buffer.place_cursor(end_pos)
-
-
-def create_text(
-	procedure: Gimp.Procedure,
-	run_mode: Gimp._RunModeValueType,
-	image: Gimp.Image,
-	drawables: Sequence[Gimp.Drawable],
-	config: Gimp.ProcedureConfig,
-	*data: Any,
-):
-	[_, has_selection, sel_x1, sel_y1, sel_x2, sel_y2] = image.get_selection().bounds(
-		image
-	)
-
-	if not has_selection:
-		errorDialog = Gtk.MessageDialog(
-			message_type=Gtk.MessageType.ERROR,
-			text="No selection. Select the speech bubble area first.",
-			buttons=Gtk.ButtonsType.CLOSE,
-		)
-		errorDialog.run()
-		return procedure.new_return_values(
-			Gimp.PDBStatusType.CALLING_ERROR, GLib.Error()
-		)
-
-	text: str = config.get_property("text")
-	font: Gimp.Font = config.get_property("font")
-	size: int = config.get_property("size")
-
-	if not text:
-		errorDialog = Gtk.MessageDialog(
-			message_type=Gtk.MessageType.ERROR,
-			text="No text in this line.",
-			buttons=Gtk.ButtonsType.CLOSE,
-		)
-		errorDialog.run()
-		return procedure.new_return_values(
-			Gimp.PDBStatusType.CALLING_ERROR, GLib.Error()
-		)
-
-	layers = image.get_selected_layers()
-
-	Gimp.context_push()
-	image.undo_group_start()
-	try:
-		selection_channel = image.get_selection().save(image)
-
-		# Create new text layer with default style
-		text_layer = Gimp.TextLayer.new(image, text, font, size, Gimp.Unit.pixel())
-		if len(layers) > 0:
-			if layers[0].is_group_layer():
-				image.insert_layer(text_layer, layers[0], 0)
-			else:
-				parent = layers[0].get_parent()
-				if parent and parent.is_layer():
-					parent_layer: Gimp.Layer = parent  # ty: ignore[invalid-assignment]
-					image.insert_layer(
-						text_layer,
-						parent_layer,
-						parent_layer.get_children().index(layers[0]),
-					)
-				elif layers[0] in image.get_layers():
-					image.insert_layer(
-						text_layer, None, image.get_layers().index(layers[0])
-					)
-				else:
-					image.insert_layer(text_layer, None, 0)
-		else:
-			image.insert_layer(text_layer, None, 0)
-
-		# Store selection bounding box as parasite
-		text_layer.attach_parasite(
-			Gimp.Parasite.new(
-				constants.PARASITE_LAYERINFO_NAME,
-				Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
-				bytes_to_signed_int_list(
-					struct.pack(
-						constants.PARASITE_LAYERINFO_STRUCT_FORMAT,
-						1,
-						sel_x1,
-						sel_y1,
-						sel_x2,
-						sel_y2,
-					)
-				),
-			)
-		)
-
-		# Set initial position and base properties
-		assert COLOR_BLACK and COLOR_WHITE
-		text_layer.set_color(COLOR_BLACK)
-		text_layer.set_justification(Gimp.TextJustification.CENTER)
-		text_layer.set_outline(Gimp.TextOutline.STROKE_FILL)
-		text_layer.set_outline_width(2, Gimp.Unit.pixel())
-		text_layer.set_outline_color(COLOR_WHITE)
-		text_layer.set_offsets(sel_x1, sel_y1)
-		text_layer.resize(sel_x2 - sel_x1, sel_y2 - sel_y1)
-
-		# Center vertically by selecting the text by alpha and using the bounds of that selection to estimate text height
-		image.select_item(Gimp.ChannelOps.REPLACE, text_layer)
-		[_, _, _, text_y1, _, text_y2] = image.get_selection().bounds(image)
-		text_height = text_y2 - text_y1
-		text_offset_y = text_y1 - sel_y1
-		text_layer.set_offsets(
-			sel_x1, ((sel_y2 - sel_y1) - text_height) // 2 - text_offset_y + sel_y1
-		)
-
-		# Resize text layer to cover selected area
-		text_layer.resize(sel_x2 - sel_x1, text_offset_y + text_height)
-
-		# Restore selection
-		image.select_item(Gimp.ChannelOps.REPLACE, selection_channel)
-		image.remove_channel(selection_channel)
-	finally:
-		image.undo_group_end()
-		Gimp.context_pop()
-		Gimp.displays_flush()
-
-	image.set_selected_layers([text_layer])
-	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
-
-
-def check_parasite(
-	procedure: Gimp.Procedure,
-	run_mode: Gimp._RunModeValueType,
-	image: Gimp.Image,
-	drawables: Sequence[Gimp.Drawable],
-	config: Gimp.ProcedureConfig,
-	*data: Any,
-):
-	image = Gimp.get_images()[0]
-	layer = image.get_selected_layers()[0]
-	parasite = layer.get_parasite(constants.PARASITE_LAYERINFO_NAME)
-	if parasite:
-		data = struct.unpack(
-			constants.PARASITE_LAYERINFO_STRUCT_FORMAT,
-			signed_int_list_to_bytes(parasite.get_data()),
-		)
-		Gimp.message(f"unpacked {data}")
-	return procedure.new_return_values(Gimp.PDBStatusType.SUCCESS, GLib.Error())
-
-
-class TestDialogPlugin(Gimp.PlugIn):
-	def __init__(self):
-		global COLOR_BLACK, COLOR_WHITE
-		COLOR_BLACK = Gimp.color_parse_name("black")
-		COLOR_WHITE = Gimp.color_parse_name("white")
-
+class TyperToolsPlugin(Gimp.PlugIn):
 	def do_set_i18n(self, procname):
 		return False
 
 	def do_query_procedures(self):
 		return [
 			constants.PROCEDURE_CHECK_PARASITE,
-			constants.PROCEDURE_CREATE_TEXT,
+			constants.PROCEDURE_INSERT_TEXT,
 			constants.PROCEDURE_OPEN_DIALOG,
 		]
 
@@ -337,12 +46,12 @@ class TestDialogPlugin(Gimp.PlugIn):
 			)
 			procedure.set_documentation("TyperTools Check Parasite", None, name)
 			procedure.set_menu_label("TyperTools Check Parasite")
-		elif name == constants.PROCEDURE_CREATE_TEXT:
+		elif name == constants.PROCEDURE_INSERT_TEXT:
 			procedure = Gimp.ImageProcedure.new(
-				self, name, Gimp.PDBProcType.PLUGIN, create_text, None
+				self, name, Gimp.PDBProcType.PLUGIN, insert_text, None
 			)
-			procedure.set_documentation("TyperTools Create Text", None, name)
-			procedure.set_menu_label("TyperTools Create Text")
+			procedure.set_documentation("TyperTools Insert Text", None, name)
+			procedure.set_menu_label("TyperTools Insert Text")
 
 			procedure.add_string_argument(
 				"text", "_Text", "Text", "", GObject.ParamFlags.READWRITE
@@ -380,5 +89,5 @@ class TestDialogPlugin(Gimp.PlugIn):
 
 from typing import Any
 
-plug_in_type: Any = TestDialogPlugin.__gtype__
+plug_in_type: Any = TyperToolsPlugin.__gtype__
 Gimp.main(plug_in_type, sys.argv)

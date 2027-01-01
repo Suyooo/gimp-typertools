@@ -14,9 +14,6 @@ from utils import res_path
 
 
 class Dialog:
-	builder: Gtk.Builder
-	dialog: GimpUi.Dialog
-
 	def __init__(self, path: str, css: bool = False):
 		# Build dialog from definition file
 		self.builder = Gtk.Builder.new_from_file(res_path(path))
