@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface>
+	<requires lib="gtk" version="3.0" />
+	<requires lib="gimpui" version="3.0" />
+	<object class="GimpDialog" id="root">
+		<property name="title">TyperTools</property>
+		<property name="default-width">400</property>
+		<property name="default-height">500</property>
+		<child internal-child="vbox">
+			<object class="GtkBox">
+				<child>
+					<object class="GtkBox">
+						<property name="visible">true</property>
+						<property name="orientation">VERTICAL</property>
+						<property name="homogeneous">false</property>
+						<property name="spacing">10</property>
+						<property name="margin">12</property>
+						<property name="margin-bottom">0</property>
+						<child>
+							<object class="GtkLabel" id="label_filename">
+								<property name="visible">true</property>
+								<property name="label">dummy text</property>
+							</object>
+						</child>
+						<child>
+							<object class="GtkButton">
+								<property name="visible">true</property>
+								<property name="label">Insert highlighted line as text layer</property>
+								<signal name="clicked" handler="on_button_insert_clicked" />
+							</object>
+						</child>
+						<child>
+							<object class="GtkButton">
+								<property name="visible">true</property>
+								<property name="label">Debug: Check layer parasite info</property>
+								<signal name="clicked" handler="on_button_parasite_clicked" />
+							</object>
+						</child>
+						<child>
+							<object class="GtkBox">
+								<property name="visible">true</property>
+								<property name="name">input_container</property>
+								<property name="orientation">VERTICAL</property>
+								<child>
+									<object class="GtkOverlay">
+										<property name="visible">true</property>
+										<child>
+											<object class="GtkDrawingArea" id="drawingarea_input">
+												<property name="visible">true</property>
+												<signal name="realize"
+													handler="on_drawingarea_input_realize" />
+												<signal name="draw"
+													handler="on_drawingarea_input_draw" />
+											</object>
+										</child>
+										<child type="overlay">
+											<object class="GtkScrolledWindow">
+												<property name="visible">true</property>
+												<property name="vexpand">true</property>
+												<child>
+													<object class="GtkTextView" id="textview_input">
+														<property name="visible">true</property>
+														<property name="left_margin">4</property>
+														<property name="right_margin">4</property>
+														<property name="top_margin">2</property>
+														<property name="bottom_margin">2</property>
+														<property name="wrap_mode">WORD_CHAR</property>
+														<property name="accepts_tab">false</property>
+														<signal name="draw"
+															handler="on_textview_input_draw" />
+													</object>
+												</child>
+											</object>
+										</child>
+									</object>
+								</child>
+							</object>
+						</child>
+					</object>
+				</child>
+			</object>
+		</child>
+		<action-widgets>
+			<action-widget response="close">button_close</action-widget>
+		</action-widgets>
+		<child internal-child="action_area">
+			<object class="GtkHButtonBox">
+				<child>
+					<object class="GtkButton" id="button_close">
+						<property name="visible">true</property>
+						<property name="label">Close</property>
+						<property name="margin">0</property>
+					</object>
+				</child>
+			</object>
+		</child>
+	</object>
+</interface>

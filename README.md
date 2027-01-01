@@ -6,7 +6,7 @@ This is obviously still in development, but it's technically already somewhat us
 
 1. Open your GIMP plugin folder. If you don't know where it is, you can check within GIMP: `Edit` > `Preferences` >
   `Folders` > `Plugins`
-1. Create a folder called `gimp-typertools` and put the `gimp-typertools.py` file from this repo into it.
+1. Create a folder called `gimp-typertools` and put all the files from this repo into it.
 1. Restart GIMP - there should be a new `TyperTools...` entry in the `Tools` menu now.
 1. Paste all the speech bubble text into the text field at the bottom
 1. Select the line you want to insert in the text field, then select the speech bubble in your image (using any
@@ -33,7 +33,7 @@ This is obviously still in development, but it's technically already somewhat us
 		- [x] Buttons to create text layer without closing
 		- [x] Textarea to enter desired text
 		- [x] Can select line to insert
-		- [~] Insert into currently active image instead of image where dialog was opened (see issues below)
+		- [ ] Insert into currently active image instead of image where dialog was opened (see issues below)
 	- [ ] Text styling (font, size, outline)
 		- [ ] Copy styles from existing layers
 		- [ ] Create new styles

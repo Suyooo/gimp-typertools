@@ -1,0 +1,6 @@
+#input_container {
+	background-color: #fafafa;
+}
+#input_container textview, #input_container text {
+	background: none;
+}

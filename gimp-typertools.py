@@ -13,6 +13,8 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
+from utils import res_path
+import os
 import struct
 import sys
 from collections.abc import Sequence
@@ -77,13 +79,13 @@ def run_procedure(
 	return None
 
 
-def on_overlay_realize(draw_area: Gtk.DrawingArea):
+def on_drawingarea_input_realize(draw_area: Gtk.DrawingArea):
 	window = draw_area.get_window()
 	if window:
 		window.set_pass_through(True)
 
 
-def on_overlay_draw(
+def on_drawingarea_input_draw(
 	draw_area: Gtk.DrawingArea, ctx: cairo.Context, text_view: Gtk.TextView
 ):
 	iter = text_view.get_buffer().get_iter_at_line(0)
@@ -121,7 +123,7 @@ def on_overlay_draw(
 		iter.forward_line()
 
 
-def on_text_view_draw(
+def on_textview_input_draw(
 	text_view: Gtk.TextView, ctx: cairo.Context, draw_area: Gtk.DrawingArea
 ):
 	draw_area.queue_draw()
@@ -138,108 +140,73 @@ def open_dialog(
 	GimpUi.init("TyperTools")
 	Gegl.init(None)
 
-	gtk_settings = Gtk.Settings.get_default()
-	use_header_bar = (
-		gtk_settings.get_property("gtk-dialogs-use-header") if gtk_settings else True
-	)
-	dialog = GimpUi.Dialog(use_header_bar=use_header_bar, title="TyperTools")
-	GimpUi.window_set_transient(dialog)
-	dialog.add_button("Close", Gtk.ResponseType.CLOSE)
-	dialog.set_default_size(400, 500)
+	# Build dialog from definition file
+	builder = Gtk.Builder.new_from_file(res_path("ui/main.ui"))
+	dialog = builder.get_object("root")
+	assert isinstance(dialog, GimpUi.Dialog)
 
+	# Add CSS styling
 	css = Gtk.CssProvider.new()
-	css.load_from_data("""
-		#text_input {
-			background-color: #fafafa;
-		}
-		#text_input textview, #text_input text {
-			background: none;
-		}
-	""")
+	css.load_from_path(res_path("ui/main.css"))
 	screen = Gdk.Screen.get_default()
 	assert screen
 	dialog.get_style_context().add_provider_for_screen(
 		screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
 	)
 
-	text_input_buffer = Gtk.TextBuffer.new()
-	text_parasite = Gimp.get_parasite(PARASITE_GLOBAL_TEXT)
-	if text_parasite:
-		text_input_buffer.set_text(bytes(text_parasite.get_data()).decode("utf-8"))
-	text_input_buffer.connect(
+	name_label = builder.get_object("label_filename")
+	assert isinstance(name_label, Gtk.Label)
+	name_label.set_label(f"Inserting into {image.get_name()}")
+
+	drawingarea_input = builder.get_object("drawingarea_input")
+	assert isinstance(drawingarea_input, Gtk.DrawingArea)
+
+	textview_input = builder.get_object("textview_input")
+	assert isinstance(textview_input, Gtk.TextView)
+	textbuffer_input = textview_input.get_buffer()
+
+	input_parasite = Gimp.get_parasite(PARASITE_GLOBAL_TEXT)
+	if input_parasite:
+		textbuffer_input.set_text(bytes(input_parasite.get_data()).decode("utf-8"))
+	textbuffer_input.connect(
 		"changed",
 		lambda _: Gimp.attach_parasite(
 			Gimp.Parasite.new(
 				PARASITE_GLOBAL_TEXT,
 				0,
-				text_input_buffer.get_text(
-					text_input_buffer.get_start_iter(),
-					text_input_buffer.get_end_iter(),
+				textbuffer_input.get_text(
+					textbuffer_input.get_start_iter(),
+					textbuffer_input.get_end_iter(),
 					True,
 				).encode("utf-8"),
 			)
 		),
 	)
 
-	vbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, homogeneous=False, spacing=10)
-	dialog.get_content_area().add(vbox)
-	vbox.set_margin_start(margin=12)
-	vbox.set_margin_end(12)
-	vbox.set_margin_top(12)
-	vbox.set_visible(True)
-
-	name_label = Gtk.Label(label=f"Inserting into {image.get_name()}")
-	name_label.set_visible(True)
-	vbox.add(name_label)
-
-	create_button = GimpUi.Button(label="Insert highlighted line as text layer")
-	create_button.connect(
-		"clicked", lambda _: handle_create_text_click(image, text_input_buffer)
+	builder.connect_signals(
+		{
+			"on_button_insert_clicked": lambda _: on_button_insert_clicked(
+				image, textbuffer_input
+			),
+			"on_button_parasite_clicked": lambda _: run_procedure(
+				PROCEDURE_CHECK_PARASITE, image
+			),
+			"on_drawingarea_input_realize": on_drawingarea_input_realize,
+			"on_drawingarea_input_draw": lambda d, c: on_drawingarea_input_draw(
+				d, c, textview_input
+			),
+			"on_textview_input_draw": lambda t, c: on_textview_input_draw(
+				t, c, drawingarea_input
+			),
+		}
 	)
-	create_button.set_visible(True)
-	vbox.add(create_button)
-
-	check_button = GimpUi.Button(label="Check parasite")
-	check_button.connect(
-		"clicked", lambda _: run_procedure(PROCEDURE_CHECK_PARASITE, image)
-	)
-	check_button.set_visible(True)
-	vbox.add(check_button)
-
-	text_input_container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-	text_input_container.set_visible(True)
-	text_input_container.set_name("text_input")
-	overlay = Gtk.Overlay.new()
-	overlay.set_visible(True)
-	scrolled_window = Gtk.ScrolledWindow.new()
-	scrolled_window.set_vexpand(True)
-	scrolled_window.set_visible(True)
-	text_view = Gtk.TextView.new_with_buffer(text_input_buffer)
-	text_view.set_left_margin(4)
-	text_view.set_right_margin(4)
-	text_view.set_top_margin(2)
-	text_view.set_bottom_margin(2)
-	text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
-	text_view.set_accepts_tab(False)
-	text_view.set_visible(True)
-	scrolled_window.add(text_view)
-	draw_area = Gtk.DrawingArea.new()
-	draw_area.set_visible(True)
-	overlay.add(draw_area)
-	overlay.add_overlay(scrolled_window)
-	text_input_container.add(overlay)
-	vbox.add(text_input_container)
-
-	draw_area.connect("realize", on_overlay_realize)
-	draw_area.connect("draw", on_overlay_draw, text_view)
-	text_view.connect("draw", on_text_view_draw, overlay)
 
 	dialog.run()
 	dialog.destroy()
 	return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
 
 
-def handle_create_text_click(image: Gimp.Image, buffer: Gtk.TextBuffer):
+def on_button_insert_clicked(image: Gimp.Image, buffer: Gtk.TextBuffer):
 	current_line_idx = buffer.get_iter_at_offset(
 		buffer.get_property("cursor-position")
 	).get_line()
