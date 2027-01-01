@@ -2,10 +2,12 @@ from typing import TypeVar
 
 import gi
 
-gi.require_version("GimpUi", "3.0")
+import constants
+
+gi.require_version("GimpUi", constants.GI_VERSION_GIMP)
 from gi.repository import GimpUi
 
-gi.require_version("Gtk", "3.0")
+gi.require_version("Gtk", constants.GI_VERSION_GTK)
 from gi.repository import Gdk, Gtk
 
 from utils import res_path

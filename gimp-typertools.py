@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# noqa: N999
 #
 #   This program is free software: you can redistribute it and/or modify
 #   it under the terms of the GNU General Public License as published by
@@ -13,7 +14,6 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from ui.dialog import Dialog
 import struct
 import sys
 from collections.abc import Sequence
@@ -23,59 +23,24 @@ import cairo
 import gi
 from gi.repository import GLib, GObject
 
-gi.require_version("Gimp", "3.0")
+import constants
+from ui.dialog import Dialog
+from utils import bytes_to_signed_int_list, run_procedure, signed_int_list_to_bytes
+
+gi.require_version("Gimp", constants.GI_VERSION_GIMP)
 from gi.repository import Gimp
 
-gi.require_version("GimpUi", "3.0")
+gi.require_version("GimpUi", constants.GI_VERSION_GIMP)
 from gi.repository import GimpUi
 
-gi.require_version("Gegl", "0.4")
+gi.require_version("Gegl", constants.GI_VERSION_GEGL)
 from gi.repository import Gegl
 
-gi.require_version("Gtk", "3.0")
+gi.require_version("Gtk", constants.GI_VERSION_GTK)
 from gi.repository import Gtk, Pango
 
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
-
-PARASITE_GLOBAL_TEXT = "typertools/inputtext"
-PARASITE_LAYERINFO_NAME = "typertools/layerinfo"
-PARASITE_LAYERINFO_STRUCT_FORMAT = "Biiii"  # version, left x, top y, right x, bottom y
-
-PROCEDURE_OPEN_DIALOG = "typertools-open-dialog"
-PROCEDURE_CREATE_TEXT = "typertools-create-text"
-PROCEDURE_CHECK_PARASITE = "typertools-check-parasite"
-
-
-def bytes_to_signed_int_list(bytes: bytes):
-	return [b - 256 if b >= 128 else b for b in bytes]
-
-
-def signed_int_list_to_bytes(ints: list[int]):
-	return bytes([b + 256 if b < 0 else b for b in ints])
-
-
-def run_procedure(
-	procedure_name: str, image: Gimp.Image, **kwargs
-) -> Gimp.PDBStatusType | None:
-	pdb = Gimp.get_pdb()
-	assert pdb
-	proc = pdb.lookup_procedure(procedure_name)
-	if not proc:
-		raise NameError(f"Unknown procedure {procedure_name}")
-
-	config = proc.create_config()
-	config.set_property("run_mode", Gimp.RunMode.NONINTERACTIVE)
-	config.set_property("image", image)
-	for key, val in kwargs.items():
-		config.set_property(key, val)
-
-	result = proc.run(config)
-	if result.length() > 0:
-		first = result.index(0)
-		if isinstance(first, Gimp.PDBStatusType):
-			return first
-	return None
 
 
 def on_drawingarea_input_realize(draw_area: Gtk.DrawingArea):
@@ -148,14 +113,14 @@ def open_dialog(
 	textview_input = dialog.get_object("textview_input", Gtk.TextView)
 	textbuffer_input = textview_input.get_buffer()
 
-	input_parasite = Gimp.get_parasite(PARASITE_GLOBAL_TEXT)
+	input_parasite = Gimp.get_parasite(constants.PARASITE_GLOBAL_TEXT)
 	if input_parasite:
 		textbuffer_input.set_text(bytes(input_parasite.get_data()).decode("utf-8"))
 	textbuffer_input.connect(
 		"changed",
 		lambda _: Gimp.attach_parasite(
 			Gimp.Parasite.new(
-				PARASITE_GLOBAL_TEXT,
+				constants.PARASITE_GLOBAL_TEXT,
 				0,
 				textbuffer_input.get_text(
 					textbuffer_input.get_start_iter(),
@@ -172,7 +137,7 @@ def open_dialog(
 				image, textbuffer_input
 			),
 			"on_button_parasite_clicked": lambda _: run_procedure(
-				PROCEDURE_CHECK_PARASITE, image
+				constants.PROCEDURE_CHECK_PARASITE, image
 			),
 			"on_drawingarea_input_realize": on_drawingarea_input_realize,
 			"on_drawingarea_input_draw": lambda d, c: on_drawingarea_input_draw(
@@ -197,7 +162,7 @@ def on_button_insert_clicked(image: Gimp.Image, buffer: Gtk.TextBuffer):
 	end_pos.forward_to_line_end()
 
 	result = run_procedure(
-		PROCEDURE_CREATE_TEXT,
+		constants.PROCEDURE_CREATE_TEXT,
 		image=image,
 		text=start_pos.get_visible_text(end_pos),
 		font=Gimp.context_get_font(),
@@ -280,11 +245,11 @@ def create_text(
 		# Store selection bounding box as parasite
 		text_layer.attach_parasite(
 			Gimp.Parasite.new(
-				PARASITE_LAYERINFO_NAME,
+				constants.PARASITE_LAYERINFO_NAME,
 				Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
 				bytes_to_signed_int_list(
 					struct.pack(
-						PARASITE_LAYERINFO_STRUCT_FORMAT,
+						constants.PARASITE_LAYERINFO_STRUCT_FORMAT,
 						1,
 						sel_x1,
 						sel_y1,
@@ -339,10 +304,10 @@ def check_parasite(
 ):
 	image = Gimp.get_images()[0]
 	layer = image.get_selected_layers()[0]
-	parasite = layer.get_parasite(PARASITE_LAYERINFO_NAME)
+	parasite = layer.get_parasite(constants.PARASITE_LAYERINFO_NAME)
 	if parasite:
 		data = struct.unpack(
-			PARASITE_LAYERINFO_STRUCT_FORMAT,
+			constants.PARASITE_LAYERINFO_STRUCT_FORMAT,
 			signed_int_list_to_bytes(parasite.get_data()),
 		)
 		Gimp.message(f"unpacked {data}")
@@ -359,16 +324,20 @@ class TestDialogPlugin(Gimp.PlugIn):
 		return False
 
 	def do_query_procedures(self):
-		return [PROCEDURE_CHECK_PARASITE, PROCEDURE_CREATE_TEXT, PROCEDURE_OPEN_DIALOG]
+		return [
+			constants.PROCEDURE_CHECK_PARASITE,
+			constants.PROCEDURE_CREATE_TEXT,
+			constants.PROCEDURE_OPEN_DIALOG,
+		]
 
 	def do_create_procedure(self, name):
-		if name == PROCEDURE_CHECK_PARASITE:
+		if name == constants.PROCEDURE_CHECK_PARASITE:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, check_parasite, None
 			)
 			procedure.set_documentation("TyperTools Check Parasite", None, name)
 			procedure.set_menu_label("TyperTools Check Parasite")
-		elif name == PROCEDURE_CREATE_TEXT:
+		elif name == constants.PROCEDURE_CREATE_TEXT:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, create_text, None
 			)
@@ -390,7 +359,7 @@ class TestDialogPlugin(Gimp.PlugIn):
 			procedure.add_int_argument(
 				"size", "_Size", "Size", 1, 512, 32, GObject.ParamFlags.READWRITE
 			)
-		elif name == PROCEDURE_OPEN_DIALOG:
+		elif name == constants.PROCEDURE_OPEN_DIALOG:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, open_dialog, None
 			)
