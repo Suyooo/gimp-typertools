@@ -13,8 +13,7 @@
 #   You should have received a copy of the GNU General Public License
 #   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-from utils import res_path
-import os
+from ui.dialog import Dialog
 import struct
 import sys
 from collections.abc import Sequence
@@ -34,7 +33,7 @@ gi.require_version("Gegl", "0.4")
 from gi.repository import Gegl
 
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gdk, Gtk, Pango
+from gi.repository import Gtk, Pango
 
 COLOR_BLACK: Gegl.Color | None = None
 COLOR_WHITE: Gegl.Color | None = None
@@ -140,29 +139,13 @@ def open_dialog(
 	GimpUi.init("TyperTools")
 	Gegl.init(None)
 
-	# Build dialog from definition file
-	builder = Gtk.Builder.new_from_file(res_path("ui/main.ui"))
-	dialog = builder.get_object("root")
-	assert isinstance(dialog, GimpUi.Dialog)
+	dialog = Dialog("ui/main.ui", css=True)
 
-	# Add CSS styling
-	css = Gtk.CssProvider.new()
-	css.load_from_path(res_path("ui/main.css"))
-	screen = Gdk.Screen.get_default()
-	assert screen
-	dialog.get_style_context().add_provider_for_screen(
-		screen, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
-	)
-
-	name_label = builder.get_object("label_filename")
-	assert isinstance(name_label, Gtk.Label)
+	name_label = dialog.get_object("label_filename", Gtk.Label)
 	name_label.set_label(f"Inserting into {image.get_name()}")
 
-	drawingarea_input = builder.get_object("drawingarea_input")
-	assert isinstance(drawingarea_input, Gtk.DrawingArea)
-
-	textview_input = builder.get_object("textview_input")
-	assert isinstance(textview_input, Gtk.TextView)
+	drawingarea_input = dialog.get_object("drawingarea_input", Gtk.DrawingArea)
+	textview_input = dialog.get_object("textview_input", Gtk.TextView)
 	textbuffer_input = textview_input.get_buffer()
 
 	input_parasite = Gimp.get_parasite(PARASITE_GLOBAL_TEXT)
@@ -183,7 +166,7 @@ def open_dialog(
 		),
 	)
 
-	builder.connect_signals(
+	dialog.builder.connect_signals(
 		{
 			"on_button_insert_clicked": lambda _: on_button_insert_clicked(
 				image, textbuffer_input
@@ -202,7 +185,6 @@ def open_dialog(
 	)
 
 	dialog.run()
-	dialog.destroy()
 	return procedure.new_return_values(Gimp.PDBStatusType.CANCEL, GLib.Error())
 
 
