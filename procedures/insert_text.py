@@ -1,4 +1,3 @@
-import struct
 from collections.abc import Sequence
 from typing import Any
 
@@ -6,7 +5,7 @@ import gi
 from gi.repository import GLib
 
 import constants
-from utils import bytes_to_signed_int_list
+from parasites.layerinfo import ParasiteLayerInfoV1
 
 gi.require_version("Gimp", constants.GI_VERSION_GIMP)
 from gi.repository import Gimp
@@ -84,22 +83,7 @@ def insert_text(
 			image.insert_layer(text_layer, None, 0)
 
 		# Store selection bounding box as parasite
-		text_layer.attach_parasite(
-			Gimp.Parasite.new(
-				constants.PARASITE_LAYERINFO_NAME,
-				Gimp.PARASITE_PERSISTENT | Gimp.PARASITE_UNDOABLE,
-				bytes_to_signed_int_list(
-					struct.pack(
-						constants.PARASITE_LAYERINFO_STRUCT_FORMAT,
-						1,
-						sel_x1,
-						sel_y1,
-						sel_x2,
-						sel_y2,
-					)
-				),
-			)
-		)
+		ParasiteLayerInfoV1(sel_x1, sel_y1, sel_x2, sel_y2).save_in(text_layer)
 
 		# Set initial position and base properties
 		text_layer.set_color(Gimp.color_parse_name("black"))
