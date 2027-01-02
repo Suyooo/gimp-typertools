@@ -13,6 +13,8 @@ from gi.repository import Gimp
 gi.require_version("Gtk", constants.GI_VERSION_GTK)
 from gi.repository import Gtk
 
+PROCNAME_INSERT_TEXT = "typertools-insert-text"
+
 
 def insert_text(
 	procedure: Gimp.Procedure,

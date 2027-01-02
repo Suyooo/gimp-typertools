@@ -20,9 +20,9 @@ import gi
 from gi.repository import GObject
 
 import constants
-from procedures.check_parasite import check_parasite
-from procedures.insert_text import insert_text
-from procedures.open_dialog import open_dialog
+from procedures.check_parasite import PROCNAME_CHECK_PARASITE, check_parasite
+from procedures.insert_text import PROCNAME_INSERT_TEXT, insert_text
+from procedures.open_dialog import PROCNAME_OPEN_DIALOG, open_dialog
 
 gi.require_version("Gimp", constants.GI_VERSION_GIMP)
 from gi.repository import Gimp
@@ -34,19 +34,19 @@ class TyperToolsPlugin(Gimp.PlugIn):
 
 	def do_query_procedures(self):
 		return [
-			constants.PROCEDURE_CHECK_PARASITE,
-			constants.PROCEDURE_INSERT_TEXT,
-			constants.PROCEDURE_OPEN_DIALOG,
+			PROCNAME_CHECK_PARASITE,
+			PROCNAME_INSERT_TEXT,
+			PROCNAME_OPEN_DIALOG,
 		]
 
 	def do_create_procedure(self, name):
-		if name == constants.PROCEDURE_CHECK_PARASITE:
+		if name == PROCNAME_CHECK_PARASITE:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, check_parasite, None
 			)
 			procedure.set_documentation("TyperTools Check Parasite", None, name)
 			procedure.set_menu_label("TyperTools Check Parasite")
-		elif name == constants.PROCEDURE_INSERT_TEXT:
+		elif name == PROCNAME_INSERT_TEXT:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, insert_text, None
 			)
@@ -68,7 +68,7 @@ class TyperToolsPlugin(Gimp.PlugIn):
 			procedure.add_int_argument(
 				"size", "_Size", "Size", 1, 512, 32, GObject.ParamFlags.READWRITE
 			)
-		elif name == constants.PROCEDURE_OPEN_DIALOG:
+		elif name == PROCNAME_OPEN_DIALOG:
 			procedure = Gimp.ImageProcedure.new(
 				self, name, Gimp.PDBProcType.PLUGIN, open_dialog, None
 			)

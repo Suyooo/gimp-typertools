@@ -1,8 +1,10 @@
-from parasites.inputtext import ParasiteInputTextV1
 import cairo
 import gi
 
 import constants
+from parasites.inputtext import ParasiteInputTextV1
+from procedures.check_parasite import PROCNAME_CHECK_PARASITE
+from procedures.insert_text import PROCNAME_INSERT_TEXT
 from ui.dialog import Dialog
 from utils import run_procedure
 
@@ -43,7 +45,7 @@ class MainDialog(Dialog):
 			{
 				"on_button_insert_clicked": self.on_button_insert_clicked,
 				"on_button_parasite_clicked": lambda _: run_procedure(
-					constants.PROCEDURE_CHECK_PARASITE, image
+					PROCNAME_CHECK_PARASITE, image
 				),
 				"on_drawingarea_input_draw": self.on_drawingarea_input_draw,
 				"on_textview_input_draw": lambda _, __: (
@@ -61,7 +63,7 @@ class MainDialog(Dialog):
 		end_pos.forward_to_line_end()
 
 		result = run_procedure(
-			constants.PROCEDURE_INSERT_TEXT,
+			PROCNAME_INSERT_TEXT,
 			image=self.image,
 			text=start_pos.get_visible_text(end_pos),
 			font=Gimp.context_get_font(),

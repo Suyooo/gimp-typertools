@@ -16,6 +16,8 @@ from gi.repository import GimpUi
 gi.require_version("Gegl", constants.GI_VERSION_GEGL)
 from gi.repository import Gegl
 
+PROCNAME_OPEN_DIALOG = "typertools-open-dialog"
+
 
 def open_dialog(
 	procedure: Gimp.Procedure,

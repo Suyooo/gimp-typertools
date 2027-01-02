@@ -10,6 +10,8 @@ from parasites.layerinfo import ParasiteLayerInfoV1
 gi.require_version("Gimp", constants.GI_VERSION_GIMP)
 from gi.repository import Gimp
 
+PROCNAME_CHECK_PARASITE = "typertools-check-parasite"
+
 
 def check_parasite(
 	procedure: Gimp.Procedure,
